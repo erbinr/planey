@@ -1,0 +1,88 @@
+name: Planey
+options:
+  deploymentTarget: { iOS: "18.0" }
+  createIntermediateGroups: true
+configFiles: { Debug: Config/Base.xcconfig, Release: Config/Base.xcconfig }
+packages:
+  PlaneyCore: { path: Packages/PlaneyCore }
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    MARKETING_VERSION: "0.1.0"
+    CURRENT_PROJECT_VERSION: "1"
+    GENERATE_INFOPLIST_FILE: NO
+    TARGETED_DEVICE_FAMILY: "1"
+    DEVELOPMENT_LANGUAGE: es
+targets:
+  Planey:
+    type: application
+    platform: iOS
+    sources: [App, Shared]
+    dependencies:
+      - package: PlaneyCore
+      - target: PlaneyWidgets
+      - sdk: PDFKit.framework
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: $(PLANEY_BUNDLE_ID)
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        CODE_SIGN_ENTITLEMENTS: App/Planey.entitlements
+    entitlements:
+      path: App/Planey.entitlements
+      properties:
+        aps-environment: development
+        com.apple.developer.icloud-container-identifiers: [iCloud.$(PLANEY_BUNDLE_ID)]
+        com.apple.developer.icloud-services: [CloudKit]
+        com.apple.security.application-groups: [group.$(PLANEY_BUNDLE_ID)]
+    info:
+      path: App/Info.plist
+      properties:
+        CFBundleDisplayName: Planey
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        CFBundleLocalizations: [es]
+        UILaunchScreen: {}
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
+        UIBackgroundModes: [fetch, remote-notification]
+        BGTaskSchedulerPermittedIdentifiers: [$(PLANEY_BUNDLE_ID).refresh]
+        NSSupportsLiveActivities: true
+        NSSupportsLiveActivitiesFrequentUpdates: true
+        NSLocationWhenInUseUsageDescription: Para calcular a qué hora salir hacia el aeropuerto desde donde estás. No se guarda ni se envía a ningún servidor propio.
+        NSCameraUsageDescription: Para escanear el código de tu tarjeta de embarque.
+        ITSAppUsesNonExemptEncryption: false
+        LSSupportsOpeningDocumentsInPlace: false
+        CFBundleDocumentTypes:
+          - CFBundleTypeName: Tarjeta de embarque
+            LSHandlerRank: Alternate
+            LSItemContentTypes: [com.adobe.pdf, com.apple.pkpass, public.image]
+        CFBundleURLTypes:
+          - { CFBundleURLName: planey, CFBundleURLSchemes: [planey] }
+        PlaneyGoogleClientID: $(GOOGLE_CLIENT_ID)
+        PlaneyAppGroup: group.$(PLANEY_BUNDLE_ID)
+  PlaneyWidgets:
+    type: app-extension
+    platform: iOS
+    sources: [Widgets, Shared]
+    dependencies:
+      - package: PlaneyCore
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: $(PLANEY_BUNDLE_ID).widgets
+        CODE_SIGN_ENTITLEMENTS: Widgets/PlaneyWidgets.entitlements
+        SKIP_INSTALL: YES
+    entitlements:
+      path: Widgets/PlaneyWidgets.entitlements
+      properties:
+        com.apple.security.application-groups: [group.$(PLANEY_BUNDLE_ID)]
+    info:
+      path: Widgets/Info.plist
+      properties:
+        CFBundleDisplayName: Planey
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        PlaneyAppGroup: group.$(PLANEY_BUNDLE_ID)
+        NSExtension: { NSExtensionPointIdentifier: com.apple.widgetkit-extension }
+schemes:
+  Planey:
+    build: { targets: { Planey: all } }
+    run: { config: Debug }

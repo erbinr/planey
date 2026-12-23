@@ -1,0 +1,20 @@
+name = "planey"
+main = "src/index.ts"
+compatibility_date = "2026-12-01"
+
+[triggers]
+crons = ["*/5 * * * *"]
+
+[[d1_databases]]
+binding = "DB"
+database_name = "planey"
+database_id = "PON_AQUI_EL_ID"
+migrations_dir = "migrations"
+
+[vars]
+PROVIDER = "rapidapi"       # o "apimarket"
+MONTHLY_UNITS = "400"       # tope propio; nunca se consulta por encima
+APNS_TOPIC = "com.example.planey"
+APNS_KEY_ID = ""
+APNS_TEAM_ID = ""
+# Secretos (wrangler secret put …): APP_SECRET, FLIGHT_API_KEY, APNS_PRIVATE_KEY

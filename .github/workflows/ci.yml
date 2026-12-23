@@ -1,0 +1,43 @@
+name: CI
+on:
+  push:
+    branches: [main, "claude/**"]
+    paths-ignore: ["**.md"]
+  pull_request:
+    paths-ignore: ["**.md"]
+concurrency: { group: "ci-${{ github.ref }}", cancel-in-progress: true }
+permissions: { contents: read }
+jobs:
+  core:
+    runs-on: ubuntu-latest
+    container: swift:6.1-noble
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - run: swift test --package-path Packages/PlaneyCore
+  worker:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    defaults: { run: { working-directory: worker } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm ci
+      - run: npm run check
+      - run: npm test
+  # Los minutos de macOS cuestan más en repos privados: solo se gastan si lo demás pasa.
+  ios:
+    needs: [core, worker]
+    runs-on: macos-15
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - run: brew install xcodegen && xcodegen generate
+      - name: Compilar app y widgets
+        run: |
+          set -o pipefail
+          xcodebuild build -project Planey.xcodeproj -scheme Planey -destination 'generic/platform=iOS Simulator' \
+            CODE_SIGNING_ALLOWED=NO COMPILER_INDEX_STORE_ENABLE=NO > build.log 2>&1 \
+            || { grep -E "error:" build.log | sort -u | head -60; tail -20 build.log; exit 1; }
+          grep -E "warning:" build.log | grep -v "Metadata extraction" | sort -u | head -40 || true
