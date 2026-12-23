@@ -119,7 +119,7 @@ private struct ScannerScreen: View {
     var body: some View {
         Scanner(onCode: onCode).ignoresSafeArea()
             .overlay(alignment: .top) { Text("Apunta al código de la tarjeta").padding(10).background(.thinMaterial, in: .capsule).padding(.top, 20) }
-            .overlay(alignment: .bottom) { Button("Cancelar") { dismiss() }.buttonStyle(.borderedProminent).padding(30) }
+            .overlay(alignment: .bottom) { Button { dismiss() } label: { Text("Cancelar").foregroundStyle(Theme.card) }.buttonStyle(.borderedProminent).padding(30) }
     }
 }
 

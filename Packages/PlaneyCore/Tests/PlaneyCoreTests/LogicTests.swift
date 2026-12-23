@@ -12,6 +12,9 @@ final class LogicTests: XCTestCase {
         XCTAssertEqual(try XCTUnwrap(db.distanceKm("MAD", "JFK")), 5770, accuracy: 25)
         XCTAssertEqual(db.search("lisb").first?.iata, "LIS")
         XCTAssertEqual(db.search("opo").first?.iata, "OPO")
+        XCTAssertEqual([db["LHR"]!.displayCity, db["JFK"]!.displayCity, db["MEX"]!.displayCity, db["VLC"]!.displayCity], ["Londres", "Nueva York", "Ciudad de México", "Valencia"])
+        XCTAssertTrue(db.search("londres").contains { $0.iata == "LGW" })
+        XCTAssertTrue(db.search("london").contains { $0.iata == "LHR" })
         let jfk = db["JFK"]!.coordinate
         let mid = Geo.interpolate(mad.coordinate, jfk, fraction: 0.5)
         XCTAssertEqual(Geo.distanceKm(mad.coordinate, mid), Geo.distanceKm(mid, jfk), accuracy: 0.1)

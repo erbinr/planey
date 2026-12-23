@@ -56,7 +56,7 @@ struct LiveMap: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text(caption(f)).font(.caption.weight(.semibold))
                 if let p = positions[f.id], !p.onGround {
-                    Text([p.altitudeMeters.map { "\(Int($0).formatted()) m" }, p.groundSpeedKmh.map { "\(Int($0)) km/h" }].compactMap { $0 }.joined(separator: " · ")).font(.caption2).monospacedDigit()
+                    Text([p.altitudeMeters.map { "\(Int($0).grouped) m" }, p.groundSpeedKmh.map { "\(Int($0)) km/h" }].compactMap { $0 }.joined(separator: " · ")).font(.caption2).monospacedDigit()
                 }
             }
             .padding(10).background(.thinMaterial, in: .rect(cornerRadius: 12)).padding(10)

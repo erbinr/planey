@@ -5,7 +5,26 @@ public struct Airport: Hashable, Sendable, Identifiable {
     public let coordinate: Coordinate
     public let timeZone: TimeZone
     public var id: String { iata }
-    public var displayCity: String { city.isEmpty ? name : city }
+    public var displayCity: String { Self.spanish[iata] ?? (city.isEmpty ? name : city) }
+
+    /// Nombres en español de los destinos más habituales; el resto usa el original.
+    private static let spanish: [String: String] = {
+        let raw = """
+        Londres LHR LGW STN LTN LCY|Nueva York JFK LGA|Nueva York (Newark) EWR|París CDG ORY|Ámsterdam AMS|Bruselas BRU|Fráncfort FRA|Múnich MUC|Berlín BER|Hamburgo HAM|\
+        Colonia CGN|Viena VIE|Zúrich ZRH|Ginebra GVA|Basilea BSL|Roma FCO CIA|Milán MXP LIN|Venecia VCE|Nápoles NAP|Florencia FLR|Turín TRN|Bolonia BLQ|Lisboa LIS|Oporto OPO|\
+        Atenas ATH|Estambul IST SAW|Praga PRG|Varsovia WAW WMI|Cracovia KRK|Budapest BUD|Bucarest OTP|Sofía SOF|Belgrado BEG|Copenhague CPH|Estocolmo ARN|Oslo OSL|Helsinki HEL|\
+        Dublín DUB|Edimburgo EDI|Mánchester MAN|Moscú SVO DME VKO|Tokio HND NRT|Pekín PEK PKX|Shanghái PVG SHA|Seúl ICN GMP|Singapur SIN|Nueva Delhi DEL|Bombay BOM|Dubái DXB DWC|\
+        Abu Dabi AUH|El Cairo CAI|Marrakech RAK|Casablanca CMN|Túnez TUN|Ciudad del Cabo CPT|Johannesburgo JNB|Los Ángeles LAX|San Francisco SFO|Filadelfia PHL|Washington IAD DCA|\
+        Ciudad de México MEX NLU|La Habana HAV|Ciudad de Panamá PTY|São Paulo GRU CGH|Río de Janeiro GIG SDU|Marsella MRS|Niza NCE|Lyon LYS|Burdeos BOD|Toulouse TLS|Sídney SYD
+        """
+        var out: [String: String] = [:]
+        for entry in raw.split(separator: "|") {
+            var words = entry.split(separator: " ").map(String.init), codes: [String] = []
+            while let last = words.last, last.count == 3, last == last.uppercased() { codes.append(words.removeLast()) }
+            for c in codes { out[c] = words.joined(separator: " ") }
+        }
+        return out
+    }()
 }
 
 /// Aeropuertos con código IATA (OurAirports, dominio público), incluidos en la app para que funcione sin conexión.
@@ -37,9 +56,9 @@ public final class AirportDatabase: Sendable {
         let q = Self.fold(query.trimmed)
         guard !q.isEmpty else { return [] }
         return byIATA.values.compactMap { a -> (Int, Airport)? in
-            let city = Self.fold(a.city), name = Self.fold(a.name)
+            let city = Self.fold(a.displayCity), original = Self.fold(a.city), name = Self.fold(a.name)
             if a.iata.lowercased() == q { return (0, a) }
-            if city.hasPrefix(q) { return (1, a) }
+            if city.hasPrefix(q) || original.hasPrefix(q) { return (1, a) }
             if name.contains(q) || city.contains(q) { return (2, a) }
             return nil
         }

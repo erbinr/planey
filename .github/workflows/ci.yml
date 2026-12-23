@@ -59,6 +59,7 @@ jobs:
           shot inicio
           shot vuelos -demo YES
           shot detalle -demo YES -open YES
+          shot tarjeta -demo YES -open YES -pass YES
           shot mapa -demo YES -tab map
           shot pasaporte -demo YES -tab passport
           shot perfil -demo YES -tab profile

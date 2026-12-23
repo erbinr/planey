@@ -23,6 +23,11 @@ extension Font {
     static func figure(_ style: Font.TextStyle, _ weight: Font.Weight = .semibold) -> Font { .system(style, design: .serif, weight: weight) }
 }
 
+extension Int {
+    /// Miles con punto, como el resto de la interfaz, sea cual sea la región del teléfono.
+    var grouped: String { formatted(.number.grouping(.automatic).locale(Locale(identifier: "es_ES"))) }
+}
+
 extension Date {
     func clock(_ zone: TimeZone) -> String {
         var s = Date.FormatStyle(date: .omitted, time: .shortened, locale: Locale(identifier: "es_ES"))

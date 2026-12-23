@@ -47,7 +47,7 @@ struct FlightsView: View {
                         } description: {
                             Text("Añade uno, carga tu tarjeta de embarque o conecta Gmail en Perfil para encontrarlos solos.")
                         } actions: {
-                            Button("Añadir vuelo") { adding = true }.buttonStyle(.borderedProminent)
+                            Button { adding = true } label: { Text("Añadir vuelo").foregroundStyle(Theme.card) }.buttonStyle(.borderedProminent)
                         }
                         .padding(.top, 60)
                     }

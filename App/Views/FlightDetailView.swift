@@ -37,7 +37,7 @@ struct FlightDetailView: View {
                     ForEach(flight.passes ?? []) { p in
                         Button { showingPass = p } label: {
                             Label("Tarjeta de embarque\(p.seat.map { " · asiento \($0)" } ?? "")", systemImage: "qrcode")
-                                .frame(maxWidth: .infinity).padding(.vertical, 6)
+                                .frame(maxWidth: .infinity).padding(.vertical, 6).foregroundStyle(Theme.card)
                         }.buttonStyle(.borderedProminent)
                     }
                 }
@@ -67,7 +67,7 @@ struct FlightDetailView: View {
                     row("Asiento", flight.seat)
                     row("Clase", flight.cabin)
                     row("Avión", [s.aircraftModel, s.registration].compactMap { $0 }.joined(separator: " · "))
-                    if let km = AirportDatabase.shared.distanceKm(flight.from, flight.to) { row("Distancia", "\(Int(km).formatted()) km") }
+                    if let km = AirportDatabase.shared.distanceKm(flight.from, flight.to) { row("Distancia", "\(Int(km).grouped) km") }
                 }
             }
             .padding(16)
@@ -81,7 +81,13 @@ struct FlightDetailView: View {
             }
         }
         .refreshable { await Refresher.shared.update(flight, force: true); try? context.save() }
-        .task { await Refresher.shared.update(flight, force: false); await LeavePlanner.shared.update(flight, profile: profile) }
+        .task {
+            #if DEBUG
+            if Demo.isOn { if UserDefaults.standard.bool(forKey: "pass") { showingPass = flight.passes?.first }; return }
+            #endif
+            await Refresher.shared.update(flight, force: false)
+            await LeavePlanner.shared.update(flight, profile: profile)
+        }
         .fullScreenCover(item: $showingPass) { PassView(pass: $0, flight: flight) }
         .sheet(isPresented: $linking) { LinkPicker(flight: flight, profile: profile) }
         .confirmationDialog("¿Eliminar este vuelo y sus tarjetas?", isPresented: $confirmingDelete, titleVisibility: .visible) {

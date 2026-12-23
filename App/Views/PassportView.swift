@@ -39,7 +39,7 @@ struct PassportView: View {
 
     @ViewBuilder private func summary(_ s: PassportSummary) -> some View {
         Card {
-            Text("\(Int(s.km).formatted()) km").font(.figure(.largeTitle, .bold)).foregroundStyle(Theme.apricot)
+            Text("\(Int(s.km).grouped) km").font(.figure(.largeTitle, .bold)).foregroundStyle(Theme.apricot)
             Text(String(format: "%.1f vueltas a la Tierra", locale: Locale(identifier: "es_ES"), s.earthLaps)).font(.footnote).foregroundStyle(.secondary)
             Grid(alignment: .leading, horizontalSpacing: 28, verticalSpacing: 12) {
                 GridRow { stat("\(s.flights)", "vuelos"); stat("\(Int(s.duration / 3600)) h", "en el aire") }
@@ -60,8 +60,8 @@ struct PassportView: View {
             .chartYAxis { AxisMarks(values: .automatic(desiredCount: 3)) }.frame(height: 130)
         }
         Card(title: "Récords", symbol: "trophy") {
-            if let l = s.longest { LabeledContent("Más largo", value: "\(l.flight.from) → \(l.flight.to), \(Int(l.km).formatted()) km") }
-            if let l = s.shortest { LabeledContent("Más corto", value: "\(l.flight.from) → \(l.flight.to), \(Int(l.km).formatted()) km") }
+            if let l = s.longest { LabeledContent("Más largo", value: "\(l.flight.from) → \(l.flight.to), \(Int(l.km).grouped) km") }
+            if let l = s.shortest { LabeledContent("Más corto", value: "\(l.flight.from) → \(l.flight.to), \(Int(l.km).grouped) km") }
             if let a = s.topAirlines.first { LabeledContent("Aerolínea", value: "\(Airlines.name(a.code) ?? a.code), \(a.count)") }
         }.font(.subheadline)
     }
