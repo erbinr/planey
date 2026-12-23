@@ -30,7 +30,7 @@ final class UserProfile {
         self.homeAirport = homeAirport
     }
 
-    var allFlights: [Flight] { flights ?? [] }
+    var allFlights: [Flight] { (flights ?? []).filter { !$0.dismissed } }
     var links: [FlightConnection] { connections ?? [] }
 }
 
@@ -58,6 +58,8 @@ final class Flight {
     var cabin: String?
     var source = ""
     var needsReview = false
+    /// Descartado por el usuario: se conserva oculto para que el siguiente correo no lo vuelva a proponer.
+    var dismissed = false
     var cancelled = false
     var snapshotData: Data?
     var snapshotAt: Date?
@@ -89,11 +91,11 @@ final class Flight {
                     passenger: passenger, seat: seat, cabin: cabin, cancelled: cancelled, source: .init(rawValue: source) ?? .manual)
     }
 
-    func absorb(_ d: FlightDraft) {
+    func absorb(_ d: FlightDraft, needsReview review: Bool) {
         let m = draft.merged(with: d)
         departure = m.departure; arrival = m.arrival; confirmation = m.confirmation; passenger = m.passenger
         seat = m.seat; cabin = m.cabin; cancelled = m.cancelled; source = m.source.rawValue
-        if !d.needsReview { needsReview = false }
+        if !review { needsReview = false }
     }
 
     var snapshot: FlightStatusSnapshot? {

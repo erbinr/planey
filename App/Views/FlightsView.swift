@@ -202,7 +202,7 @@ struct ReviewView: View {
                             if let p = f.passenger { Text(p).font(.caption).foregroundStyle(.secondary) }
                         }
                         .swipeActions(edge: .leading) { Button("Es mío", systemImage: "checkmark") { f.needsReview = false; try? context.save() }.tint(Theme.good) }
-                        .swipeActions(edge: .trailing) { Button("Descartar", systemImage: "trash", role: .destructive) { FlightStore.delete(f, context: context) } }
+                        .swipeActions(edge: .trailing) { Button("Descartar", systemImage: "trash", role: .destructive) { FlightStore.dismiss(f, context: context) } }
                     }
                 } footer: { Text("Desliza a la derecha para confirmar o a la izquierda para descartar.") }
             }

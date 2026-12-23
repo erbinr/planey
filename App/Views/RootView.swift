@@ -9,17 +9,18 @@ struct RootView: View {
     @Environment(\.scenePhase) private var phase
     @State private var openedFlight: Flight?
     @State private var message: String?
+    @State private var tab = UserDefaults.standard.string(forKey: "tab") ?? "flights"
 
     private var profile: UserProfile? { profiles.first { $0.id.uuidString == activeID } ?? profiles.first }
 
     var body: some View {
         Group {
             if let profile {
-                TabView {
-                    Tab("Vuelos", systemImage: "airplane.departure") { FlightsView(profile: profile, opened: $openedFlight) }
-                    Tab("En vivo", systemImage: "map") { LiveMapView(profile: profile) }
-                    Tab("Pasaporte", systemImage: "book.closed") { PassportView(profile: profile) }
-                    Tab("Perfil", systemImage: "person.crop.circle") { ProfileView(profile: profile) }
+                TabView(selection: $tab) {
+                    Tab("Vuelos", systemImage: "airplane.departure", value: "flights") { FlightsView(profile: profile, opened: $openedFlight) }
+                    Tab("En vivo", systemImage: "map", value: "map") { LiveMapView(profile: profile) }
+                    Tab("Pasaporte", systemImage: "book.closed", value: "passport") { PassportView(profile: profile) }
+                    Tab("Perfil", systemImage: "person.crop.circle", value: "profile") { ProfileView(profile: profile) }
                 }
                 .id(profile.id)
                 .task(id: "\(profile.id)\(phase == .active)") { if phase == .active { await opened(profile) } }
@@ -34,6 +35,9 @@ struct RootView: View {
 
     /// Al abrir la app: lo que el usuario necesita antes (hora de salir y estado) va primero, y el correo después.
     private func opened(_ profile: UserProfile) async {
+        #if DEBUG
+        if Demo.isOn { openedFlight = Demo.flightToOpen(profile); return }
+        #endif
         await Refresher.shared.refresh(profile, context: context)
         let next = profile.allFlights.filter { !$0.needsReview && !$0.isPast && $0.bestDeparture > .now }.min { $0.bestDeparture < $1.bestDeparture }
         if let next { await LeavePlanner.shared.update(next, profile: profile) }
@@ -67,7 +71,7 @@ enum PassFile {
     static func store(_ passes: [ScannedPass], into profile: UserProfile, context: ModelContext) -> [Flight] {
         let flights = passes.flatMap { FlightStore.attach($0, to: profile, context: context) }
         // Lo ha cargado el usuario a mano: no hace falta que lo confirme.
-        flights.forEach { $0.needsReview = false }
+        flights.forEach { $0.needsReview = false; $0.dismissed = false }
         try? context.save()
         return flights
     }

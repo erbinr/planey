@@ -16,14 +16,19 @@ struct PlaneyApp: App {
 }
 
 final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDelegate {
-    @MainActor static let container = FlightStore.makeContainer()
+    @MainActor static let container: ModelContainer = {
+        #if DEBUG
+        if Demo.isOn { return Demo.container() }
+        #endif
+        return FlightStore.makeContainer()
+    }()
     private static var taskID: String { "\(Bundle.main.bundleIdentifier ?? "planey").refresh" }
 
     func application(_ application: UIApplication, didFinishLaunchingWithOptions options: [UIApplication.LaunchOptionsKey: Any]? = nil) -> Bool {
         UNUserNotificationCenter.current().delegate = self
         LiveActivities.startObserving()
         application.registerForRemoteNotifications()
-        BGTaskScheduler.shared.register(forTaskWithIdentifier: Self.taskID, using: nil) { task in
+        BGTaskScheduler.shared.register(forTaskWithIdentifier: Self.taskID, using: .main) { task in
             Self.scheduleRefresh()
             let work = Task { @MainActor in
                 await Self.backgroundRefresh()

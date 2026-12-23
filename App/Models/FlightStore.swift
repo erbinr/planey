@@ -15,15 +15,17 @@ enum FlightStore {
     /// Guarda o funde vuelos detectados. Devuelve los vuelos afectados en el mismo orden.
     @discardableResult
     static func upsert(_ drafts: [FlightDraft], into profile: UserProfile, context: ModelContext) -> [Flight] {
-        var index = Dictionary(profile.allFlights.map { ($0.draft.key, $0) }, uniquingKeysWith: { a, _ in a })
+        var index = Dictionary((profile.flights ?? []).map { ($0.draft.key, $0) }, uniquingKeysWith: { a, _ in a })
         return drafts.map { d in
-            if let existing = index[d.key] {
-                existing.absorb(d)
-                return existing
-            }
             // Un correo con otro pasajero (la reserva de un familiar, por ejemplo) no entra sin preguntar.
             let foreign = d.source != .manual && !NameMatch.plausible(d.passenger ?? "", profile: profile.name)
-            let flight = Flight(draft: d, profile: profile, needsReview: d.needsReview || foreign)
+            let review = d.needsReview || foreign
+            if let existing = index[d.key] {
+                existing.absorb(d, needsReview: review)
+                if d.source == .manual { existing.dismissed = false }
+                return existing
+            }
+            let flight = Flight(draft: d, profile: profile, needsReview: review)
             context.insert(flight)
             index[d.key] = flight
             return flight
@@ -39,6 +41,11 @@ enum FlightStore {
             pass.flight = flight
         }
         return flights
+    }
+
+    static func dismiss(_ flight: Flight, context: ModelContext) {
+        flight.dismissed = true
+        try? context.save()
     }
 
     static func delete(_ flight: Flight, context: ModelContext) {

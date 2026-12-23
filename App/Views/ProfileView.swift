@@ -1,6 +1,7 @@
 import PlaneyCore
 import SwiftData
 import SwiftUI
+import UserNotifications
 
 struct ProfileSetupView: View {
     var onCreated: () -> Void = {}
@@ -135,6 +136,7 @@ struct DataSourceView: View {
                 if !key.isEmpty { Keychain.set(key.trimmingCharacters(in: .whitespacesAndNewlines), for: "flightKey"); key = "" }
                 if !secret.isEmpty { Keychain.set(secret.trimmingCharacters(in: .whitespacesAndNewlines), for: "workerSecret"); secret = "" }
                 saved = true
+                if provider == .worker { UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound]) { _, _ in } }
                 UIApplication.shared.registerForRemoteNotifications() // vuelve a enviar el token al Worker recién configurado
             }
             Section("Fuentes") {

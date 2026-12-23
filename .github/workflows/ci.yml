@@ -38,6 +38,31 @@ jobs:
         run: |
           set -o pipefail
           xcodebuild build -project Planey.xcodeproj -scheme Planey -destination 'generic/platform=iOS Simulator' \
-            ARCHS=arm64 CODE_SIGNING_ALLOWED=NO COMPILER_INDEX_STORE_ENABLE=NO > build.log 2>&1 \
+            ARCHS=arm64 -derivedDataPath build CODE_SIGNING_ALLOWED=NO COMPILER_INDEX_STORE_ENABLE=NO > build.log 2>&1 \
             || { grep -E "error:" build.log | sort -u | head -60; tail -20 build.log; exit 1; }
           grep -E "warning:" build.log | grep -v "Metadata extraction" | sort -u | head -40 || true
+      - name: Arrancar en el simulador con datos de demostración
+        run: |
+          ID=$(plutil -extract CFBundleIdentifier raw build/Build/Products/Debug-iphonesimulator/Planey.app/Info.plist)
+          SIM=$(xcrun simctl list devices available | grep -E "iPhone 1[67] Pro \(" | tail -1 | grep -oE "[0-9A-F-]{36}")
+          xcrun simctl bootstatus "$SIM" -b > /dev/null
+          xcrun simctl install "$SIM" build/Build/Products/Debug-iphonesimulator/Planey.app
+          mkdir shots
+          shot() { # nombre, argumentos: falla si la app se cierra sola
+            local name=$1; shift
+            xcrun simctl terminate "$SIM" "$ID" 2>/dev/null || true
+            pid=$(xcrun simctl launch "$SIM" "$ID" "$@" | awk '{print $2}')
+            sleep 8
+            kill -0 "$pid" || { echo "::error::La app se cierra en $name"; exit 1; }
+            xcrun simctl io "$SIM" screenshot --type=jpeg "shots/$name.jpg" > /dev/null
+          }
+          shot inicio
+          shot vuelos -demo YES
+          shot detalle -demo YES -open YES
+          shot mapa -demo YES -tab map
+          shot pasaporte -demo YES -tab passport
+          shot perfil -demo YES -tab profile
+          for f in shots/*.jpg; do sips -Z 1100 -s formatOptions 45 "$f" > /dev/null; echo "SHOT $(basename $f) $(base64 -i $f | tr -d '\n')"; done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: capturas, path: shots, retention-days: 7, if-no-files-found: ignore }
