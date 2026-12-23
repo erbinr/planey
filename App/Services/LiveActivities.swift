@@ -1,5 +1,6 @@
 import ActivityKit
 import Foundation
+import os
 import PlaneyCore
 
 @MainActor
@@ -26,7 +27,7 @@ enum LiveActivities {
     }
 
     static func sync(_ flights: [Flight]) async {
-        guard ActivityAuthorizationInfo().areActivitiesEnabled else { return }
+        guard ActivityAuthorizationInfo().areActivitiesEnabled else { log.notice("Desactivadas en Ajustes"); return }
         for f in flights where f.timeKnown {
             let s = f.status, state = contentState(f)
             let running = Activity<Attributes>.activities.filter { $0.attributes.flightID == f.id.uuidString && ($0.activityState == .active || $0.activityState == .stale) }
@@ -41,8 +42,19 @@ enum LiveActivities {
             } else if f.bestDeparture.timeIntervalSinceNow < 4 * 3600, s.phase != .landed, let to = f.destination {
                 let attributes = Attributes(flightID: f.id.uuidString, number: f.flightNumber.spaced, from: f.from, to: f.to, toCity: to.displayCity,
                                             fromZone: f.fromZone.identifier, toZone: f.toZone.identifier)
-                if let a = try? Activity.request(attributes: attributes, content: content, pushType: .token) { observe(a) }
+                start(attributes, content)
             }
+        }
+    }
+
+    private static let log = Logger(subsystem: "planey", category: "actividades")
+
+    private static func start(_ attributes: Attributes, _ content: ActivityContent<Attributes.ContentState>) {
+        do { observe(try Activity.request(attributes: attributes, content: content, pushType: .token)) } catch {
+            // Sin permiso de push sigue siendo útil: se actualiza al abrir la app.
+            log.error("Con push: \(String(describing: error), privacy: .public)")
+            do { _ = try Activity.request(attributes: attributes, content: content, pushType: nil) }
+            catch { log.error("Sin push: \(String(describing: error), privacy: .public)") }
         }
     }
 

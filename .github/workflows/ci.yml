@@ -63,12 +63,10 @@ jobs:
           shot mapa -demo YES -tab map
           shot pasaporte -demo YES -tab passport
           shot perfil -demo YES -tab profile
+          shot vuelos2 -demo YES
           xcrun simctl launch "$SIM" com.apple.Preferences > /dev/null; sleep 5
           xcrun simctl io "$SIM" screenshot --type=jpeg shots/isla.jpg > /dev/null
-          xcrun simctl ui "$SIM" appearance dark
-          shot vuelososcuro -demo YES
-          shot detalleoscuro -demo YES -open YES
-          shot pasaporteoscuro -demo YES -tab passport
+          xcrun simctl spawn "$SIM" log show --last 2m --style compact --predicate 'subsystem == "planey" OR (process == "PlaneyWidgets") OR (process == "liveactivitiesd" AND eventMessage CONTAINS[c] "planey")' | cut -c1-400 | sed 's/^/LA /' | tail -40
           for f in shots/*.jpg; do sips -Z 1100 -s formatOptions 45 "$f" > /dev/null; echo "SHOT $(basename $f) $(base64 -i $f | tr -d '\n')"; done
       - uses: actions/upload-artifact@v4
         if: always()
