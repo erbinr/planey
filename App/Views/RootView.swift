@@ -36,7 +36,11 @@ struct RootView: View {
     /// Al abrir la app: lo que el usuario necesita antes (hora de salir y estado) va primero, y el correo después.
     private func opened(_ profile: UserProfile) async {
         #if DEBUG
-        if Demo.isOn { openedFlight = Demo.flightToOpen(profile); return }
+        if Demo.isOn {
+            openedFlight = Demo.flightToOpen(profile)
+            await LiveActivities.sync(profile.allFlights.filter { !$0.isPast && !$0.needsReview })
+            return
+        }
         #endif
         await Refresher.shared.refresh(profile, context: context)
         let next = profile.allFlights.filter { !$0.needsReview && !$0.isPast && $0.bestDeparture > .now }.min { $0.bestDeparture < $1.bestDeparture }
