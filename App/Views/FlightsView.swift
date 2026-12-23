@@ -17,44 +17,29 @@ struct FlightsView: View {
     var body: some View {
         NavigationStack {
             ScrollView {
-                LazyVStack(spacing: 14) {
+                LazyVStack(alignment: .leading, spacing: 0) {
                     if sync.isRunning {
-                        Label("Leyendo tu correo · \(sync.read) mensajes, \(sync.found) vuelos", systemImage: "envelope.open")
-                            .font(.footnote).foregroundStyle(.secondary).contentTransition(.numericText())
+                        notice("Leyendo tu correo: \(sync.read) mensajes, \(sync.found) vuelos", "envelope.open", .secondary).contentTransition(.numericText())
                     }
-                    if let e = refresher.error ?? sync.error {
-                        Label(e, systemImage: "exclamationmark.triangle").font(.footnote).foregroundStyle(Theme.bad)
-                    }
+                    if let e = refresher.error ?? sync.error { notice(e, "exclamationmark.triangle", Theme.bad) }
                     if !pending.isEmpty {
                         Button { reviewing = true } label: {
-                            Card {
-                                HStack {
-                                    Image(systemName: "tray.full").foregroundStyle(Theme.apricot)
-                                    Text(pending.count == 1 ? "1 vuelo por confirmar" : "\(pending.count) vuelos por confirmar").font(.subheadline.weight(.semibold))
-                                    Spacer()
-                                    Image(systemName: "chevron.right").foregroundStyle(.secondary)
-                                }
-                            }
+                            HStack {
+                                Text(pending.count == 1 ? "Hay 1 vuelo por confirmar" : "Hay \(pending.count) vuelos por confirmar")
+                                Spacer()
+                                Text("Revisar").fontWeight(.semibold).foregroundStyle(Theme.action)
+                            }.font(.subheadline).padding(.horizontal, 20).frame(minHeight: 48).contentShape(.rect)
                         }.buttonStyle(.plain)
                     }
                     ForEach(upcoming) { f in
-                        NavigationLink(value: f) { FlightCard(flight: f) }.buttonStyle(.plain)
+                        NavigationLink(value: f) { if f.id == upcoming.first?.id { NextFlight(flight: f) } else { FlightRow(flight: f) } }.buttonStyle(.plain)
                         ConnectionStrip(flight: f, profile: profile)
                     }
-                    if upcoming.isEmpty {
-                        ContentUnavailableView {
-                            Label("Sin vuelos próximos", systemImage: "airplane.departure")
-                        } description: {
-                            Text("Añade uno, carga tu tarjeta de embarque o conecta Gmail en Perfil para encontrarlos solos.")
-                        } actions: {
-                            Button { adding = true } label: { Text("Añadir vuelo").foregroundStyle(Theme.card) }.buttonStyle(.borderedProminent)
-                        }
-                        .padding(.top, 60)
-                    }
+                    if upcoming.isEmpty { empty }
                 }
-                .padding(16)
+                .padding(.bottom, 24)
             }
-            .background(Theme.paper)
+            .background(Theme.mist)
             .navigationTitle("Vuelos")
             .navigationDestination(for: Flight.self) { FlightDetailView(flight: $0, profile: profile) }
             .navigationDestination(item: $opened) { FlightDetailView(flight: $0, profile: profile) }
@@ -67,40 +52,89 @@ struct FlightsView: View {
             .sheet(isPresented: $reviewing) { ReviewView(profile: profile) }
         }
     }
-}
 
-struct FlightCard: View {
-    let flight: Flight
-    var body: some View {
-        let s = flight.status, line = flight.statusLine
-        Card {
-            HStack {
-                Text("\(flight.flightNumber.spaced) · \(flight.airlineName)").lineLimit(1)
-                Spacer()
-                Text(flight.bestDeparture.dayLabel(flight.fromZone))
-            }.font(.caption).foregroundStyle(.secondary)
-            HStack(alignment: .bottom, spacing: 12) {
-                endpoint(flight.from, flight.origin?.displayCity, flight.timeKnown ? flight.bestDeparture.clock(flight.fromZone) : "—", .leading)
-                RouteThread(progress: s.progress(at: .now))
-                endpoint(flight.to, flight.destination?.displayCity, s.arrival.best.map { $0.clock(flight.toZone) } ?? "—", .trailing)
-            }
-            HStack {
-                Text(line.text).foregroundStyle(line.color).fontWeight(.semibold)
-                Spacer()
-                if s.phase.isAirborne || s.phase == .landed {
-                    if let b = s.arrival.baggageBelt { Label("Cinta \(b)", systemImage: "suitcase.rolling") }
-                } else if let g = s.departure.gate { Text("Puerta \(g)").bold() }
-                if !(flight.passes ?? []).isEmpty { Image(systemName: "qrcode").accessibilityLabel("Con tarjeta de embarque") }
-            }.font(.footnote)
-        }
+    private func notice(_ text: String, _ symbol: String, _ color: Color) -> some View {
+        Label(text, systemImage: symbol).font(.footnote).foregroundStyle(color).padding(.horizontal, 20).padding(.vertical, 8)
     }
 
-    private func endpoint(_ code: String, _ city: String?, _ time: String, _ side: HorizontalAlignment) -> some View {
-        VStack(alignment: side, spacing: 0) {
-            Text(code).font(.figure(.title, .bold))
-            Text(time).font(.callout).monospacedDigit()
-            Text(city ?? "").font(.caption2).foregroundStyle(.secondary).lineLimit(1)
-        }.frame(minWidth: 70, alignment: side == .leading ? .leading : .trailing)
+    /// Vacío, pero ya con la firma: el cielo de hoy donde está el usuario.
+    private var empty: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            let home = profile.homeAirport ?? "MAD", start = Calendar.current.startOfDay(for: .now)
+            LinearGradient(colors: (0...24).map { SkyColor.at(Sky.sunAltitude(at: AirportDatabase.shared[home]!.coordinate, start.addingTimeInterval(Double($0) * 3600))) },
+                           startPoint: .leading, endPoint: .trailing).frame(height: 150).accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 10) {
+                Text("Añade tu próximo vuelo").font(.title2.weight(.semibold))
+                Text("Escribe el número, carga la tarjeta de embarque o conecta Gmail en Perfil para que aparezcan solos.").foregroundStyle(.secondary)
+                Button { adding = true } label: { ActionLabel(title: "Añadir vuelo", symbol: "plus") }.padding(.top, 8)
+            }.padding(.horizontal, 20)
+        }
+    }
+}
+
+/// El próximo vuelo ocupa todo el ancho: su cielo, las dos horas y qué buscar ahora.
+struct NextFlight: View {
+    let flight: Flight
+    var body: some View {
+        let line = flight.statusLine
+        VStack(alignment: .leading, spacing: 0) {
+            flight.sky(progressAt: .now).frame(height: 150)
+            VStack(alignment: .leading, spacing: 14) {
+                RouteTimes(flight: flight, codeSize: 40, timeSize: 22)
+                HStack {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(line.text).fontWeight(.semibold).foregroundStyle(line.color)
+                        Text("\(flight.flightNumber.spaced) de \(flight.airlineName), \(flight.bestDeparture.dayLabel(flight.fromZone))").font(.footnote).foregroundStyle(.secondary)
+                    }
+                    Spacer(minLength: 12)
+                    flight.sign
+                }
+            }
+            .padding(20)
+        }
+        .background(Theme.raised).contentShape(.rect)
+    }
+}
+
+/// El resto de vuelos: una fila con su cielo en miniatura.
+struct FlightRow: View {
+    let flight: Flight
+    var showsYear = false
+    var body: some View {
+        let line = flight.statusLine
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(alignment: .firstTextBaseline) {
+                Text(flight.bestDeparture.dayLabel(flight.fromZone, year: showsYear)).font(.subheadline.weight(.semibold))
+                Spacer()
+                Text(flight.flightNumber.spaced).font(.cockpit(14, bold: false, relativeTo: .footnote)).foregroundStyle(.secondary)
+            }
+            RouteTimes(flight: flight, codeSize: 24, timeSize: 16)
+            flight.sky.frame(height: 6)
+            HStack { Text(line.text).font(.footnote).foregroundStyle(line.color); Spacer(); flight.sign }
+        }
+        .padding(.horizontal, 20).padding(.vertical, 18).contentShape(.rect)
+        .overlay(alignment: .bottom) { Rectangle().fill(Theme.line).frame(height: 1).padding(.leading, 20) }
+    }
+}
+
+struct RouteTimes: View {
+    let flight: Flight
+    let codeSize: CGFloat, timeSize: CGFloat
+    var body: some View {
+        let s = flight.status
+        HStack(alignment: .top) {
+            side(flight.from, flight.origin?.displayCity, s.departure, flight.fromZone, .leading)
+            Spacer(minLength: 16)
+            side(flight.to, flight.destination?.displayCity, s.arrival, flight.toZone, .trailing)
+        }
+    }
+    private func side(_ code: String, _ city: String?, _ m: FlightStatusSnapshot.Movement, _ zone: TimeZone, _ edge: HorizontalAlignment) -> some View {
+        VStack(alignment: edge, spacing: 2) {
+            Text(code).font(.cockpit(codeSize, relativeTo: .title))
+            Text(city ?? "").font(.footnote).foregroundStyle(.secondary).lineLimit(1)
+            Text(m.best.map { $0.clock(zone) } ?? "Sin hora").font(.cockpit(timeSize, bold: false, relativeTo: .body))
+                .foregroundStyle(m.delayMinutes >= 10 ? Theme.late : Theme.ink)
+        }.accessibilityElement(children: .combine)
     }
 }
 
@@ -114,13 +148,17 @@ struct ConnectionStrip: View {
     var body: some View {
         if let link = profile.links.first(where: { $0.firstID == flight.id }), let a = FlightStore.assess(link, in: profile) {
             Button { editing = link } label: {
-                HStack(spacing: 8) {
+                HStack(spacing: 10) {
                     Image(systemName: a.result.risk.symbol).foregroundStyle(a.result.risk.color)
-                    Text("\(durationText(a.result.layover)) en \(flight.to)").fontWeight(.semibold)
-                    Text(a.result.risk.label).foregroundStyle(a.result.risk.color)
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text("Escala de \(durationText(a.result.layover)) en \(flight.destination?.displayCity ?? flight.to)").fontWeight(.semibold)
+                        Text(a.result.risk.label).foregroundStyle(a.result.risk.color)
+                    }
                     Spacer()
                     Image(systemName: "chevron.right").font(.caption).foregroundStyle(.secondary)
-                }.font(.footnote).padding(.horizontal, 16)
+                }
+                .font(.subheadline).padding(.horizontal, 20).frame(minHeight: 64).contentShape(.rect)
+                .overlay(alignment: .bottom) { Rectangle().fill(Theme.line).frame(height: 1).padding(.leading, 20) }
             }
             .buttonStyle(.plain)
             .sheet(item: $editing) { ConnectionView(link: $0, profile: profile) }
@@ -131,14 +169,14 @@ struct ConnectionStrip: View {
                 let link = FlightConnection(first: flight, second: next, mode: same ? .protected : .selfTransfer, profile: profile)
                 context.insert(link)
                 try? context.save()
-            }.font(.footnote)
+            }.font(.subheadline).padding(.horizontal, 20).frame(minHeight: 52)
         }
     }
 }
 
 extension ConnectionAssessment.Risk {
-    var label: String { switch self { case .comfortable: "Vas bien"; case .tight: "Justa"; case .high: "En riesgo"; case .missed: "Perdida" } }
-    var color: Color { switch self { case .comfortable: Theme.good; case .tight: Theme.apricot; case .high, .missed: Theme.bad } }
+    var label: String { switch self { case .comfortable: "Con margen"; case .tight: "Vas justo"; case .high: "Puedes perderla"; case .missed: "No llegas" } }
+    var color: Color { switch self { case .comfortable: Theme.good; case .tight: Theme.late; case .high, .missed: Theme.bad } }
     var symbol: String {
         switch self { case .comfortable: "checkmark.circle.fill"; case .tight: "clock.badge.exclamationmark"; case .high, .missed: "exclamationmark.triangle.fill" }
     }
@@ -197,7 +235,7 @@ struct ReviewView: View {
                 Section {
                     ForEach(pending) { f in
                         VStack(alignment: .leading, spacing: 4) {
-                            Text("\(f.from) → \(f.to) · \(f.flightNumber.spaced)").font(.headline)
+                            HStack(alignment: .firstTextBaseline) { Text("\(f.from)–\(f.to)").font(.cockpit(20)); Text(f.flightNumber.spaced).foregroundStyle(.secondary) }
                             Text(f.bestDeparture.dayLabel(f.fromZone, year: true)).font(.subheadline)
                             if let p = f.passenger { Text(p).font(.caption).foregroundStyle(.secondary) }
                         }

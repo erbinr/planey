@@ -29,8 +29,8 @@ enum FlightDataProvider: String, CaseIterable, Identifiable {
     var label: String {
         switch self {
         case .worker: "Mi Worker (con avisos push)"
-        case .rapidAPI: "AeroDataBox · RapidAPI"
-        case .apiMarket: "AeroDataBox · API.Market"
+        case .rapidAPI: "AeroDataBox por RapidAPI"
+        case .apiMarket: "AeroDataBox por API.Market"
         }
     }
 }

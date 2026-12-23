@@ -41,6 +41,7 @@ targets:
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         CFBundleLocalizations: [es]
+        UIAppFonts: [B612-Regular.ttf, B612-Bold.ttf]
         UILaunchScreen: {}
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
         UIBackgroundModes: [fetch, remote-notification]
@@ -81,6 +82,7 @@ targets:
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         PlaneyAppGroup: group.$(PLANEY_BUNDLE_ID)
+        UIAppFonts: [B612-Regular.ttf, B612-Bold.ttf]
         NSExtension: { NSExtensionPointIdentifier: com.apple.widgetkit-extension }
 schemes:
   Planey:

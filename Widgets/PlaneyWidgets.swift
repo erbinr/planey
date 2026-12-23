@@ -21,20 +21,20 @@ private extension ActivityViewContext where Attributes == FlightActivityAttribut
         case "cancelled": "Cancelado"
         case "diverted": "Desviado"
         case "landed": "Has llegado a \(attributes.toCity)"
-        case "enRoute": state.arrivalDelay >= 10 ? "En vuelo · llega con +\(state.arrivalDelay) min" : "En vuelo · a su hora"
+        case "enRoute": state.arrivalDelay >= 10 ? "En vuelo, \(state.arrivalDelay) min tarde" : "En vuelo, a su hora"
         case "gateClosed": "Puerta cerrada"
         case "boarding": "Embarcando"
-        default: state.departureDelay >= 10 ? "Retrasado +\(state.departureDelay) min" : "A su hora"
+        default: state.departureDelay >= 10 ? "Sale \(state.departureDelay) min tarde" : "A su hora"
         }
     }
     var tone: Color {
         if state.phase == "cancelled" || state.phase == "diverted" { return Theme.bad }
-        return (state.isAirborne ? state.arrivalDelay : state.departureDelay) >= 10 && state.phase != "landed" ? Theme.apricot : Theme.good
+        return (state.isAirborne ? state.arrivalDelay : state.departureDelay) >= 10 && state.phase != "landed" ? Theme.late : Theme.good
     }
     /// Lo que hay que buscar ahora mismo: la puerta antes de volar y la cinta al llegar.
     var keyFact: (label: String, value: String) {
-        if state.isAirborne || state.phase == "landed" { return ("Cinta", state.belt ?? "—") }
-        return ("Puerta", state.gate ?? "—")
+        if state.isAirborne || state.phase == "landed" { return ("Cinta", state.belt ?? "–") }
+        return ("Puerta", state.gate ?? "–")
     }
 }
 
@@ -42,7 +42,7 @@ struct FlightLiveActivity: Widget {
     var body: some WidgetConfiguration {
         ActivityConfiguration(for: FlightActivityAttributes.self) { ctx in
             LockScreenView(ctx: ctx).padding(16)
-                .activityBackgroundTint(Theme.card).activitySystemActionForegroundColor(Theme.ink)
+                .activityBackgroundTint(Theme.raised).activitySystemActionForegroundColor(Theme.ink)
                 .widgetURL(URL(string: "planey://flight/\(ctx.attributes.flightID)"))
         } dynamicIsland: { ctx in
             DynamicIsland {
@@ -82,13 +82,11 @@ private struct LockScreenView: View {
             HStack(alignment: .center) {
                 Endpoint(code: ctx.attributes.from, time: ctx.departureClock, alignment: .leading)
                 Spacer()
-                VStack(spacing: 0) {
-                    Text(ctx.keyFact.label).font(.caption2).foregroundStyle(.secondary)
-                    Text(ctx.keyFact.value).font(.figure(.title2, .bold))
-                }
+                Sign(label: ctx.keyFact.label, value: ctx.keyFact.value)
                 Spacer()
                 Endpoint(code: ctx.attributes.to, time: ctx.arrivalClock, alignment: .trailing)
             }
+            SkyStrip(from: ctx.attributes.from, to: ctx.attributes.to, departure: ctx.state.departureDate, arrival: ctx.state.arrivalDate).frame(height: 8)
             FlightProgress(ctx: ctx)
             if ctx.isStale { Text("Sin novedades recientes; abre Planey para actualizar").font(.caption2).foregroundStyle(.secondary) }
         }
@@ -100,8 +98,8 @@ private struct Endpoint: View {
     let code: String, time: String, alignment: HorizontalAlignment
     var body: some View {
         VStack(alignment: alignment, spacing: 0) {
-            Text(code).font(.figure(.title3))
-            Text(time).font(.caption).monospacedDigit().foregroundStyle(.secondary)
+            Text(code).font(.cockpit(22))
+            Text(time).font(.cockpit(14, bold: false)).foregroundStyle(.secondary)
         }
     }
 }
@@ -159,22 +157,21 @@ struct NextFlightWidget: Widget {
                 if let f = entry.flight {
                     let zone = TimeZone(identifier: f.fromZone) ?? .current
                     VStack(alignment: .leading, spacing: 4) {
-                        Text(f.number).font(.caption).foregroundStyle(.secondary)
-                        Text(f.toCity).font(.figure(.title3, .bold)).lineLimit(2).minimumScaleFactor(0.7)
+                        SkyStrip(from: f.from, to: f.to, departure: f.departure, arrival: f.arrival).frame(height: 34).padding(.horizontal, -16).padding(.top, -16)
                         Spacer(minLength: 0)
-                        Text("\(f.departure.dayLabel(zone)) · \(f.departure.clock(zone))").font(.footnote.weight(.semibold))
-                            .foregroundStyle(f.delay >= 10 ? Theme.apricot : Theme.ink)
-                        Text(f.gate.map { "Puerta \($0)" } ?? "\(f.from) → \(f.to)").font(.caption).foregroundStyle(.secondary)
+                        Text(f.toCity).font(.headline).lineLimit(1).minimumScaleFactor(0.7)
+                        Text(f.departure.clock(zone)).font(.cockpit(24)).foregroundStyle(f.delay >= 10 ? Theme.late : Theme.ink)
+                        if let g = f.gate { Sign(label: "Puerta", value: g, size: 15) } else { Text(f.departure.dayLabel(zone)).font(.caption).foregroundStyle(.secondary) }
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                 } else {
                     VStack(spacing: 6) {
-                        Image(systemName: "airplane.departure").font(.title2).foregroundStyle(Theme.petrol)
+                        Image(systemName: "airplane.departure").font(.title2).foregroundStyle(Theme.action)
                         Text("Sin vuelos próximos").font(.caption).multilineTextAlignment(.center)
                     }
                 }
             }
-            .foregroundStyle(Theme.ink).containerBackground(Theme.paper, for: .widget)
+            .foregroundStyle(Theme.ink).containerBackground(Theme.raised, for: .widget)
         }
         .configurationDisplayName("Próximo vuelo").description("Destino, hora y puerta.")
         .supportedFamilies([.systemSmall, .systemMedium])

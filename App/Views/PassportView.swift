@@ -15,103 +15,89 @@ struct PassportView: View {
         let years = Set(past.map(\.day.year)).union([LocalDate(.now, in: .current).year]).sorted(by: >)
         NavigationStack {
             ScrollView {
-                VStack(spacing: 14) {
-                    HStack {
-                        VStack(alignment: .leading) {
-                            Text(profile.name).font(.figure(.title2, .bold))
-                            if let h = profile.homeAirport { Text("Base en \(AirportDatabase.shared[h]?.displayCity ?? h)").font(.caption).foregroundStyle(.secondary) }
-                        }
-                        Spacer()
-                        Picker("Periodo", selection: $year) {
-                            Text("Todo").tag(Int?.none)
-                            ForEach(years, id: \.self) { Text(String($0)).tag(Int?.some($0)) }
-                        }
-                    }
+                VStack(alignment: .leading, spacing: 0) {
+                    let shown = past.filter { year == nil || $0.day.year == year }
                     if s.flights == 0 {
                         ContentUnavailableView("Sin vuelos en este periodo", systemImage: "book.closed", description: Text("Conecta Gmail en Perfil para recuperar tu histórico."))
-                    } else { summary(s); history(past.filter { year == nil || $0.day.year == year }) }
-                }.padding(16)
+                    } else { skies(shown); summary(s); history(shown) }
+                }
             }
-            .background(Theme.paper).navigationTitle("Pasaporte")
+            .toolbar {
+                Picker("Periodo", selection: $year) {
+                    Text("Todo").tag(Int?.none)
+                    ForEach(years, id: \.self) { Text(String($0)).tag(Int?.some($0)) }
+                }
+            }
+            .background(Theme.mist).navigationTitle("Pasaporte")
             .navigationDestination(for: Flight.self) { FlightDetailView(flight: $0, profile: profile) }
         }
     }
 
+    /// Todos los vuelos del periodo, uno por línea y en orden: el año visto como cielos cruzados.
+    private func skies(_ flights: [Flight]) -> some View {
+        let rows = Array(flights.prefix(60).reversed())
+        return VStack(alignment: .leading, spacing: 0) {
+            VStack(spacing: 2) { ForEach(rows) { $0.sky.frame(height: max(4, min(22, 200 / CGFloat(rows.count)))) } }
+                .accessibilityElement(children: .ignore).accessibilityLabel("Los cielos de tus vuelos, del más antiguo al más reciente")
+            Text(rows.count < flights.count ? "Los cielos de tus últimos \(rows.count) vuelos, de salida a llegada." : "Cada línea es un vuelo tuyo, con la luz que cruzaste de salida a llegada.")
+                .font(.footnote).foregroundStyle(.secondary).padding(.horizontal, 20).padding(.top, 10)
+        }
+    }
+
     @ViewBuilder private func summary(_ s: PassportSummary) -> some View {
-        Card {
-            Text("\(Int(s.km).grouped) km").font(.figure(.largeTitle, .bold)).foregroundStyle(Theme.apricot)
-            Text(String(format: "%.1f vueltas a la Tierra", locale: Locale(identifier: "es_ES"), s.earthLaps)).font(.footnote).foregroundStyle(.secondary)
-            Grid(alignment: .leading, horizontalSpacing: 28, verticalSpacing: 12) {
-                GridRow { stat("\(s.flights)", "vuelos"); stat("\(Int(s.duration / 3600)) h", "en el aire") }
-                GridRow { stat("\(s.countries.count)", "países"); stat("\(s.airports.count)", "aeropuertos") }
+        Block {
+            HStack(alignment: .top) { Fact(label: "kilómetros", value: Int(s.km).grouped, size: 30); Fact(label: "en el aire", value: "\(Int(s.duration / 3600)) h", size: 30) }
+            HStack(alignment: .top) {
+                Fact(label: s.flights == 1 ? "vuelo" : "vuelos", value: "\(s.flights)")
+                Fact(label: s.countries.count == 1 ? "país" : "países", value: "\(s.countries.count)")
+                Fact(label: "aeropuertos", value: "\(s.airports.count)")
             }
-            if s.estimatedDurations > 0 { Text("En \(s.estimatedDurations) vuelos las horas se estiman por distancia.").font(.caption2).foregroundStyle(.secondary) }
+            Text(String(format: "Equivale a %.1f vueltas a la Tierra.%@", locale: Locale(identifier: "es_ES"), s.earthLaps,
+                        s.estimatedDurations > 0 ? " En \(s.estimatedDurations) vuelos las horas se estiman por distancia." : "")).font(.footnote).foregroundStyle(.secondary)
         }
-        Card(title: "Destinos más visitados", symbol: "mappin.and.ellipse") {
-            LazyVGrid(columns: [.init(.adaptive(minimum: 92), spacing: 12)], spacing: 12) {
-                ForEach(Array(s.topDestinations.prefix(9).enumerated()), id: \.element.id) { i, d in Stamp(code: d.code, count: d.count, tilt: [-5, 3, -2, 6, -4][i % 5]) }
+        Block(title: "Destinos más visitados") {
+            let top = Array(s.topDestinations.prefix(6)), most = Double(top.first?.count ?? 1)
+            ForEach(top) { d in
+                HStack(spacing: 12) {
+                    Text(d.code).font(.cockpit(18)).frame(width: 52, alignment: .leading)
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(AirportDatabase.shared[d.code]?.displayCity ?? d.code).font(.subheadline)
+                        GeometryReader { g in Rectangle().fill(Theme.action).frame(width: g.size.width * Double(d.count) / most) }.frame(height: 4)
+                    }
+                    Text("\(d.count)").font(.cockpit(18)).frame(minWidth: 28, alignment: .trailing)
+                }.accessibilityElement(children: .combine)
             }
         }
-        Card(title: "Vuelos por mes", symbol: "calendar") {
+        Block(title: "Vuelos por mes") {
             Chart(Array(s.byMonth.enumerated()), id: \.offset) { m, n in
-                BarMark(x: .value("Mes", String(["E", "F", "M", "A", "M", "J", "J", "A", "S", "O", "N", "D"][m]) + String(repeating: "\u{200B}", count: m)), y: .value("Vuelos", n), width: .ratio(0.6))
-                    .foregroundStyle(Theme.petrol).cornerRadius(4)
+                BarMark(x: .value("Mes", m), y: .value("Vuelos", n), width: 14).foregroundStyle(Theme.action)
             }
-            .chartYAxis { AxisMarks(values: .automatic(desiredCount: 3)) }.frame(height: 130)
+            .chartXScale(domain: -0.5...11.5)
+            .chartXAxis { AxisMarks(values: Array(0..<12)) { v in AxisValueLabel(["E", "F", "M", "A", "M", "J", "J", "A", "S", "O", "N", "D"][v.as(Int.self) ?? 0], centered: false) } }
+            .chartYScale(domain: 0...max(2, s.byMonth.max() ?? 0))
+            .chartYAxis { AxisMarks(values: .automatic(desiredCount: 3)) { AxisGridLine().foregroundStyle(Theme.line); AxisValueLabel() } }
+            .frame(height: 130)
         }
-        Card(title: "Récords", symbol: "trophy") {
-            if let l = s.longest { LabeledContent("Más largo", value: "\(l.flight.from) → \(l.flight.to), \(Int(l.km).grouped) km") }
-            if let l = s.shortest { LabeledContent("Más corto", value: "\(l.flight.from) → \(l.flight.to), \(Int(l.km).grouped) km") }
-            if let a = s.topAirlines.first { LabeledContent("Aerolínea", value: "\(Airlines.name(a.code) ?? a.code), \(a.count)") }
+        Block(title: "Récords") {
+            if let l = s.longest { LabeledContent("Más largo", value: "\(l.flight.from)–\(l.flight.to), \(Int(l.km).grouped) km") }
+            if let l = s.shortest { LabeledContent("Más corto", value: "\(l.flight.from)–\(l.flight.to), \(Int(l.km).grouped) km") }
+            if let a = s.topAirlines.first { LabeledContent("Aerolínea", value: "\(Airlines.name(a.code) ?? a.code), \(a.count) \(a.count == 1 ? "vuelo" : "vuelos")") }
         }.font(.subheadline)
     }
 
     private func history(_ flights: [Flight]) -> some View {
-        Card(title: "Historial", symbol: "list.bullet") {
+        Block(title: "Historial") {
             LazyVStack(spacing: 0) {
                 ForEach(flights) { f in
                     NavigationLink(value: f) {
-                        HStack {
-                            Text("\(f.from) → \(f.to)").font(.figure(.headline))
+                        HStack(alignment: .firstTextBaseline) {
+                            Text("\(f.from)–\(f.to)").font(.cockpit(17))
                             Spacer()
-                            VStack(alignment: .trailing) { Text(f.flightNumber.spaced); Text(f.bestDeparture.dayLabel(f.fromZone, year: true)) }.font(.caption).foregroundStyle(.secondary)
-                        }.padding(.vertical, 8).contentShape(.rect)
+                            Text(f.bestDeparture.dayLabel(f.fromZone, year: true)).font(.subheadline).foregroundStyle(.secondary)
+                        }.frame(minHeight: 44).contentShape(.rect)
                     }.buttonStyle(.plain)
-                    if f.id != flights.last?.id { Divider() }
                 }
             }
         }
     }
-
-    private func stat(_ value: String, _ label: String) -> some View {
-        VStack(alignment: .leading, spacing: 0) { Text(value).font(.figure(.title2, .bold)); Text(label).font(.caption).foregroundStyle(.secondary) }
-    }
-}
-
-/// Sello de tinta con la forma derivada del código, para que cada destino tenga siempre el mismo.
-private struct Stamp: View {
-    let code: String, count: Int, tilt: Double
-    var body: some View {
-        let seed = code.unicodeScalars.reduce(0) { $0 + Int($1.value) }
-        let ink = [Theme.petrol, Theme.apricot, Theme.good][seed % 3]
-        let shape = seed % 2 == 0 ? AnyShape(.circle) : AnyShape(.rect(cornerRadius: 14))
-        VStack(spacing: 0) {
-            Text(AirportDatabase.shared[code]?.countryCode ?? "").font(.caption2)
-            Text(code).font(.figure(.title3, .bold))
-            Text(count == 1 ? "1 vez" : "\(count) veces").font(.caption2)
-        }
-        .foregroundStyle(ink).frame(width: 84, height: 84)
-        .overlay { shape.stroke(ink, lineWidth: 2) }
-        .overlay { shape.inset(4).stroke(ink.opacity(0.5), style: .init(lineWidth: 1, dash: [3, 2])) }
-        .rotationEffect(.degrees(tilt))
-        .accessibilityElement().accessibilityLabel("\(AirportDatabase.shared[code]?.displayCity ?? code), \(count)")
-    }
-}
-
-private extension AnyShape {
-    func inset(_ d: CGFloat) -> some Shape { InsetShape(base: self, d: d) }
-}
-private struct InsetShape: Shape {
-    let base: AnyShape, d: CGFloat
-    func path(in rect: CGRect) -> Path { base.path(in: rect.insetBy(dx: d, dy: d)) }
 }

@@ -15,7 +15,7 @@ struct ProfileSetupView: View {
             Form {
                 Section {
                     TextField("Tu nombre, como en los billetes", text: $name).textContentType(.name)
-                    NavigationLink { AirportPicker(selection: $home) } label: { LabeledContent("Aeropuerto de casa", value: home.map { "\($0.iata) · \($0.displayCity)" } ?? "Elegir") }
+                    NavigationLink { AirportPicker(selection: $home) } label: { LabeledContent("Aeropuerto de casa", value: home.map { "\($0.displayCity), \($0.iata)" } ?? "Elegir") }
                 } footer: {
                     Text("Tus vuelos, tarjetas y conexiones se guardan en este perfil. Con el nombre distingo tus reservas de las de otras personas. Si ya usabas Planey en otro dispositivo, espera un momento: tu perfil llega por iCloud.")
                 }
@@ -27,7 +27,7 @@ struct ProfileSetupView: View {
                     onCreated()
                 }.disabled(name.trimmingCharacters(in: .whitespaces).isEmpty)
             }
-            .navigationTitle("Tu perfil")
+            .scrollContentBackground(.hidden).background(Theme.mist).navigationTitle("Tu perfil")
         }
     }
 }
@@ -49,7 +49,7 @@ struct ProfileView: View {
             Form {
                 Section("Perfil") {
                     TextField("Nombre", text: $profile.name)
-                    NavigationLink { AirportPicker(selection: $home) } label: { LabeledContent("Aeropuerto de casa", value: profile.homeAirport ?? "Elegir") }
+                    NavigationLink { AirportPicker(selection: $home) } label: { LabeledContent("Aeropuerto de casa", value: home.map { "\($0.displayCity), \($0.iata)" } ?? "Elegir") }
                     LabeledContent("Vuelos guardados", value: "\(profile.allFlights.count)")
                 }
                 Section {
@@ -93,7 +93,7 @@ struct ProfileView: View {
                     Button("Eliminar este perfil", role: .destructive) { deleting = true }
                 }
             }
-            .navigationTitle("Perfil")
+            .scrollContentBackground(.hidden).background(Theme.mist).navigationTitle("Perfil")
             .onAppear { connected = GmailAuth.shared.isConnected(profile); home = profile.homeAirport.flatMap { AirportDatabase.shared[$0] } }
             .onChange(of: home) { _, new in profile.homeAirport = new?.iata }
             .sheet(isPresented: $creating) { ProfileSetupView { creating = false } }
@@ -143,6 +143,6 @@ struct DataSourceView: View {
                 Text("Vuelos: AeroDataBox. Posición: adsb.lol (ODbL). Tiempo: Open-Meteo (CC BY 4.0) y Aviation Weather Center. Aeropuertos: OurAirports.").font(.footnote)
             }
         }
-        .navigationTitle("Datos y avisos").navigationBarTitleDisplayMode(.inline)
+        .scrollContentBackground(.hidden).background(Theme.mist).navigationTitle("Datos y avisos").navigationBarTitleDisplayMode(.inline)
     }
 }

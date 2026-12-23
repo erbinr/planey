@@ -28,7 +28,7 @@ struct RootView: View {
                 ProfileSetupView()
             }
         }
-        .tint(Theme.petrol).foregroundStyle(Theme.ink)
+        .tint(Theme.action).foregroundStyle(Theme.ink)
         .onOpenURL { open($0) }
         .alert("Planey", isPresented: .init(get: { message != nil }, set: { if !$0 { message = nil } })) {} message: { Text(message ?? "") }
     }
@@ -79,46 +79,39 @@ enum PassFile {
 
 // MARK: Piezas comunes
 
-struct Card<Content: View>: View {
+/// Bloque de contenido: título, texto y una línea que lo separa del siguiente. Sin tarjetas.
+struct Block<Content: View>: View {
     var title: String?
-    var symbol: String?
     @ViewBuilder var content: Content
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            if let title {
-                Label(title, systemImage: symbol ?? "circle").font(.subheadline.weight(.semibold)).foregroundStyle(Theme.petrol)
-            }
+        VStack(alignment: .leading, spacing: 12) {
+            if let title { Text(title).font(.title3.weight(.semibold)).accessibilityAddTraits(.isHeader) }
             content
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(16)
-        .background(Theme.card, in: .rect(cornerRadius: 18))
+        .padding(.horizontal, 20).padding(.vertical, 22)
+        .overlay(alignment: .bottom) { Rectangle().fill(Theme.line).frame(height: 1).padding(.leading, 20) }
     }
 }
 
-/// Hilo punteado entre origen y destino con el avión en su punto del recorrido.
-struct RouteThread: View {
-    var progress: Double
+/// Dato con su nombre debajo, la pareja que más se repite en la app.
+struct Fact: View {
+    let label: String, value: String?
+    var size: CGFloat = 22
     var body: some View {
-        GeometryReader { g in
-            let w = g.size.width, h = g.size.height, t = min(1, max(0, progress))
-            let c = CGPoint(x: w / 2, y: -h * 0.6)
-            let start = CGPoint(x: 4, y: h - 4), end = CGPoint(x: w - 4, y: h - 4)
-            let path = Path { $0.move(to: start); $0.addQuadCurve(to: end, control: c) }
-            let p = Self.bezier(start, c, end, t)
-            let ahead = Self.bezier(start, c, end, min(1, t + 0.01)), behind = Self.bezier(start, c, end, max(0, t - 0.01))
-            let slope: Double = atan2(ahead.y - behind.y, ahead.x - behind.x)
-            path.stroke(Theme.petrol.opacity(0.35), style: .init(lineWidth: 2, lineCap: .round, dash: [1, 6]))
-            path.trimmedPath(from: 0, to: t).stroke(Theme.apricot, style: .init(lineWidth: 2.5, lineCap: .round))
-            Image(systemName: "airplane").font(.footnote).foregroundStyle(Theme.apricot).rotationEffect(.radians(slope)).position(p)
+        VStack(alignment: .leading, spacing: 2) {
+            Text(value ?? "–").font(.cockpit(size)).foregroundStyle(value == nil ? AnyShapeStyle(.tertiary) : AnyShapeStyle(Theme.ink))
+            Text(label).font(.caption).foregroundStyle(.secondary)
         }
-        .frame(height: 34).accessibilityHidden(true)
+        .frame(maxWidth: .infinity, alignment: .leading).accessibilityElement(children: .combine)
     }
+}
 
-    private static func bezier(_ a: CGPoint, _ c: CGPoint, _ b: CGPoint, _ t: Double) -> CGPoint {
-        let u = 1 - t
-        let wa: Double = u * u, wc: Double = 2 * u * t, wb: Double = t * t
-        return CGPoint(x: wa * a.x + wc * c.x + wb * b.x, y: wa * a.y + wc * c.y + wb * b.y)
+struct ActionLabel: View {
+    let title: String, symbol: String
+    var body: some View {
+        Label(title, systemImage: symbol).font(.headline).foregroundStyle(Theme.mist)
+            .frame(maxWidth: .infinity, minHeight: 52).background(Theme.action, in: .rect(cornerRadius: 10))
     }
 }
 
@@ -138,14 +131,24 @@ extension FlightPhase {
 }
 
 extension Flight {
+    var sky: SkyStrip { SkyStrip(from: from, to: to, departure: status.departure.best, arrival: status.arrival.best) }
+    func sky(progressAt now: Date) -> SkyStrip {
+        SkyStrip(from: from, to: to, departure: status.departure.best, arrival: status.arrival.best, progress: status.progress(at: now))
+    }
+    /// Puerta antes de volar y cinta al llegar.
+    var sign: Sign? {
+        let s = status
+        if s.phase.isAirborne || s.phase == .landed { return s.arrival.baggageBelt.map { Sign(label: "Cinta", value: $0) } }
+        return s.departure.gate.map { Sign(label: "Puerta", value: $0) }
+    }
     var statusLine: (text: String, color: Color) {
         let s = status
         if isCancelled { return ("Cancelado", Theme.bad) }
         if s.phase == .diverted { return ("Desviado", Theme.bad) }
         let delay = s.phase.isAirborne || s.phase == .landed ? s.arrival.delayMinutes : s.departure.delayMinutes
         if snapshot == nil { return (timeKnown ? "Según la reserva" : "Hora por confirmar", .secondary) }
-        if delay >= 10 { return ("\(s.phase.label) · +\(delay) min", Theme.apricot) }
-        return ("\(s.phase.label) · a su hora", Theme.good)
+        if delay >= 10 { return ("\(s.phase.label) con \(durationText(Double(delay) * 60)) de retraso", Theme.late) }
+        return (s.phase == .scheduled ? "A su hora" : "\(s.phase.label), a su hora", Theme.good)
     }
 }
 

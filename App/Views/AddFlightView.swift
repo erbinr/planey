@@ -31,11 +31,12 @@ struct AddFlightView: View {
                 Section {
                     TextField("Número de vuelo (IB 3166)", text: $number).textInputAutocapitalization(.characters).autocorrectionDisabled()
                     DatePicker("Fecha de salida", selection: $date, displayedComponents: .date)
-                    NavigationLink { AirportPicker(selection: $from) } label: { LabeledContent("Origen", value: from.map { "\($0.iata) · \($0.displayCity)" } ?? "Automático") }
-                    NavigationLink { AirportPicker(selection: $to) } label: { LabeledContent("Destino", value: to.map { "\($0.iata) · \($0.displayCity)" } ?? "Automático") }
+                    NavigationLink { AirportPicker(selection: $from) } label: { LabeledContent("Origen", value: from.map { "\($0.displayCity), \($0.iata)" } ?? "Automático") }
+                    NavigationLink { AirportPicker(selection: $to) } label: { LabeledContent("Destino", value: to.map { "\($0.displayCity), \($0.iata)" } ?? "Automático") }
                 } header: { Text("A mano") } footer: { Text("Si dejas la ruta en automático la busco con el número y la fecha.") }
                 if let error { Text(error).foregroundStyle(Theme.bad) }
             }
+            .scrollContentBackground(.hidden).background(Theme.mist)
             .navigationTitle("Añadir vuelo").navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancelar") { dismiss() } }
@@ -102,7 +103,7 @@ struct AirportPicker: View {
         List(AirportDatabase.shared.search(query)) { a in
             Button { selection = a; dismiss() } label: {
                 HStack {
-                    Text(a.iata).font(.figure(.headline, .bold)).frame(width: 52, alignment: .leading)
+                    Text(a.iata).font(.cockpit(17)).frame(width: 52, alignment: .leading)
                     VStack(alignment: .leading) { Text(a.displayCity); Text(a.name).font(.caption).foregroundStyle(.secondary) }
                 }
             }.foregroundStyle(Theme.ink)
@@ -119,7 +120,7 @@ private struct ScannerScreen: View {
     var body: some View {
         Scanner(onCode: onCode).ignoresSafeArea()
             .overlay(alignment: .top) { Text("Apunta al código de la tarjeta").padding(10).background(.thinMaterial, in: .capsule).padding(.top, 20) }
-            .overlay(alignment: .bottom) { Button { dismiss() } label: { Text("Cancelar").foregroundStyle(Theme.card) }.buttonStyle(.borderedProminent).padding(30) }
+            .overlay(alignment: .bottom) { Button { dismiss() } label: { Text("Cancelar").foregroundStyle(Theme.mist) }.buttonStyle(.borderedProminent).padding(30) }
     }
 }
 

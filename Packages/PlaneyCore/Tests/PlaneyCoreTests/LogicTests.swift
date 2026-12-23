@@ -159,4 +159,15 @@ final class LogicTests: XCTestCase {
         XCTAssertTrue(NameMatch.plausible("", profile: "Ana"))
         XCTAssertFalse(NameMatch.plausible("Luc Desmarais", profile: "Ana García"))
     }
+
+    func testSky() {
+        let mad = db["MAD"]!.coordinate, jfk = db["JFK"]!.coordinate
+        // Mediodía solar en Madrid: 90 - latitud ± inclinación.
+        XCTAssertEqual(Sky.sunAltitude(at: mad, utc("2026-06-21 12:16Z")), 72.9, accuracy: 0.7)
+        XCTAssertEqual(Sky.sunAltitude(at: mad, utc("2026-12-21 12:12Z")), 26.1, accuracy: 0.7)
+        XCTAssertLessThan(Sky.sunAltitude(at: mad, utc("2026-12-21 23:30Z")), -60)
+        XCTAssertEqual(Sky.sunAltitude(at: mad, utc("2026-03-20 18:23Z")), 0, accuracy: 1.5)
+        let night = Sky.along(from: jfk, to: mad, departure: utc("2026-12-21 23:30Z"), arrival: utc("2026-12-22 08:30Z"))
+        XCTAssertEqual(Sky.describe(night), "Sales de noche y llegas de día")
+    }
 }

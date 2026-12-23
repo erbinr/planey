@@ -12,7 +12,7 @@ struct LiveMapView: View {
     var body: some View {
         NavigationStack {
             LiveMap(flights: flights).navigationTitle("En vivo").navigationBarTitleDisplayMode(.inline)
-                .overlay { if flights.isEmpty { ContentUnavailableView("Sin vuelos por llegar", systemImage: "map", description: Text("Aquí verás tu avión en cuanto tengas un vuelo próximo.")).background(Theme.paper) } }
+                .overlay { if flights.isEmpty { ContentUnavailableView("Sin vuelos por llegar", systemImage: "map", description: Text("Aquí verás tu avión en cuanto tengas un vuelo próximo.")).background(Theme.mist) } }
         }
     }
 }
@@ -31,15 +31,18 @@ struct LiveMap: View {
                 ForEach(flights) { f in
                     if let a = f.origin, let b = f.destination {
                         MapPolyline(coordinates: [a.coordinate.cl, b.coordinate.cl], contourStyle: .geodesic)
-                            .stroke(Theme.petrol.opacity(0.7), style: .init(lineWidth: 2, lineCap: .round, dash: [2, 7]))
-                        Annotation(a.iata, coordinate: a.coordinate.cl) { Circle().fill(Theme.petrol).frame(width: 8, height: 8) }
-                        Annotation(b.iata, coordinate: b.coordinate.cl) { Circle().fill(Theme.apricot).frame(width: 8, height: 8) }
+                            .stroke(Theme.ink.opacity(0.75), style: .init(lineWidth: 2, lineCap: .round, dash: [2, 7]))
+                        Annotation(a.iata, coordinate: a.coordinate.cl) { Circle().fill(Theme.ink).frame(width: 8, height: 8) }
+                        Annotation(b.iata, coordinate: b.coordinate.cl) { Circle().fill(Theme.ink).frame(width: 8, height: 8) }
                     }
                     if let fix = fix(f, at: t.date) {
-                        Annotation("\(f.flightNumber.spaced) · \(fix.note)", coordinate: fix.coordinate.cl) {
+                        Annotation("\(f.flightNumber.spaced), \(fix.note)", coordinate: fix.coordinate.cl) {
                             // El símbolo apunta al este; el rumbo se mide desde el norte.
-                            Image(systemName: "airplane").font(.title2.bold()).foregroundStyle(fix.live ? Theme.apricot : .gray)
-                                .rotationEffect(.degrees(fix.track - 90)).shadow(radius: 2)
+                            // Relleno amarillo si la posición es real; hueco si es estimada.
+                            Image(systemName: "airplane").font(.headline).foregroundStyle(fix.live ? Theme.signInk : Theme.ink)
+                                .rotationEffect(.degrees(fix.track - 90)).frame(width: 34, height: 34)
+                                .background(fix.live ? Theme.sign : Theme.raised, in: .circle)
+                                .overlay { Circle().stroke(Theme.ink, style: .init(lineWidth: 1.5, dash: fix.live ? [] : [3, 3])) }
                                 .accessibilityLabel("Avión del \(f.flightNumber.spaced), \(fix.note)")
                         }
                     }
@@ -47,19 +50,19 @@ struct LiveMap: View {
             }
             .mapStyle(.standard(elevation: .flat, pointsOfInterest: .excludingAll))
         }
-        .overlay(alignment: .bottomLeading) { legend }
+        .safeAreaInset(edge: .bottom, spacing: 0) { legend }
         .task(id: flights.map(\.id)) { await poll() }
     }
 
     @ViewBuilder private var legend: some View {
         if let f = flights.first {
             VStack(alignment: .leading, spacing: 2) {
-                Text(caption(f)).font(.caption.weight(.semibold))
+                Text(caption(f)).font(.subheadline.weight(.semibold))
                 if let p = positions[f.id], !p.onGround {
-                    Text([p.altitudeMeters.map { "\(Int($0).grouped) m" }, p.groundSpeedKmh.map { "\(Int($0)) km/h" }].compactMap { $0 }.joined(separator: " · ")).font(.caption2).monospacedDigit()
+                    Text([p.altitudeMeters.map { "\(Int($0).grouped) m" }, p.groundSpeedKmh.map { "\(Int($0)) km/h" }].compactMap { $0 }.joined(separator: "   ")).font(.cockpit(18))
                 }
             }
-            .padding(10).background(.thinMaterial, in: .rect(cornerRadius: 12)).padding(10)
+            .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 20).padding(.vertical, 12).background(Theme.raised)
         }
     }
 
