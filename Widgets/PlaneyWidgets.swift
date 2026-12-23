@@ -32,9 +32,9 @@ private extension ActivityViewContext where Attributes == FlightActivityAttribut
         return (state.isAirborne ? state.arrivalDelay : state.departureDelay) >= 10 && state.phase != "landed" ? Theme.late : Theme.good
     }
     /// Lo que hay que buscar ahora mismo: la puerta antes de volar y la cinta al llegar.
-    var keyFact: (label: String, value: String) {
-        if state.isAirborne || state.phase == "landed" { return ("Cinta", state.belt ?? "–") }
-        return ("Puerta", state.gate ?? "–")
+    var keyFact: (label: String, value: String)? {
+        if state.isAirborne || state.phase == "landed" { return state.belt.map { ("Cinta", $0) } }
+        return state.gate.map { ("Puerta", $0) }
     }
 }
 
@@ -55,12 +55,12 @@ struct FlightLiveActivity: Widget {
                         HStack {
                             Text(ctx.headline).foregroundStyle(ctx.tone)
                             Spacer()
-                            Text("\(ctx.keyFact.label) \(ctx.keyFact.value)").bold()
+                            if let k = ctx.keyFact { Text("\(k.label) \(k.value)").bold() }
                         }.font(.footnote)
                     }
                 }
             } compactLeading: {
-                Label(ctx.state.isAirborne ? ctx.attributes.to : ctx.keyFact.value, systemImage: "airplane").foregroundStyle(ctx.tone)
+                Label(ctx.state.isAirborne ? ctx.attributes.to : ctx.keyFact?.value ?? ctx.attributes.to, systemImage: "airplane").foregroundStyle(ctx.tone)
             } compactTrailing: {
                 Countdown(ctx: ctx).frame(maxWidth: 56)
             } minimal: {
@@ -82,7 +82,7 @@ private struct LockScreenView: View {
             HStack(alignment: .center) {
                 Endpoint(code: ctx.attributes.from, time: ctx.departureClock, alignment: .leading)
                 Spacer()
-                Sign(label: ctx.keyFact.label, value: ctx.keyFact.value)
+                if let k = ctx.keyFact { Sign(label: k.label, value: k.value) }
                 Spacer()
                 Endpoint(code: ctx.attributes.to, time: ctx.arrivalClock, alignment: .trailing)
             }
