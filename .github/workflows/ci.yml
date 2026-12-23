@@ -38,6 +38,6 @@ jobs:
         run: |
           set -o pipefail
           xcodebuild build -project Planey.xcodeproj -scheme Planey -destination 'generic/platform=iOS Simulator' \
-            CODE_SIGNING_ALLOWED=NO COMPILER_INDEX_STORE_ENABLE=NO > build.log 2>&1 \
+            ARCHS=arm64 CODE_SIGNING_ALLOWED=NO COMPILER_INDEX_STORE_ENABLE=NO > build.log 2>&1 \
             || { grep -E "error:" build.log | sort -u | head -60; tail -20 build.log; exit 1; }
           grep -E "warning:" build.log | grep -v "Metadata extraction" | sort -u | head -40 || true

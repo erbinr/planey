@@ -101,14 +101,20 @@ struct RouteThread: View {
             let c = CGPoint(x: w / 2, y: -h * 0.6)
             let start = CGPoint(x: 4, y: h - 4), end = CGPoint(x: w - 4, y: h - 4)
             let path = Path { $0.move(to: start); $0.addQuadCurve(to: end, control: c) }
-            let u = 1 - t
-            let p = CGPoint(x: u * u * start.x + 2 * u * t * c.x + t * t * end.x, y: u * u * start.y + 2 * u * t * c.y + t * t * end.y)
-            let slope = atan2(2 * u * (c.y - start.y) + 2 * t * (end.y - c.y), 2 * u * (c.x - start.x) + 2 * t * (end.x - c.x))
+            let p = Self.bezier(start, c, end, t)
+            let ahead = Self.bezier(start, c, end, min(1, t + 0.01)), behind = Self.bezier(start, c, end, max(0, t - 0.01))
+            let slope: Double = atan2(ahead.y - behind.y, ahead.x - behind.x)
             path.stroke(Theme.petrol.opacity(0.35), style: .init(lineWidth: 2, lineCap: .round, dash: [1, 6]))
             path.trimmedPath(from: 0, to: t).stroke(Theme.apricot, style: .init(lineWidth: 2.5, lineCap: .round))
             Image(systemName: "airplane").font(.footnote).foregroundStyle(Theme.apricot).rotationEffect(.radians(slope)).position(p)
         }
         .frame(height: 34).accessibilityHidden(true)
+    }
+
+    private static func bezier(_ a: CGPoint, _ c: CGPoint, _ b: CGPoint, _ t: Double) -> CGPoint {
+        let u = 1 - t
+        let wa: Double = u * u, wc: Double = 2 * u * t, wb: Double = t * t
+        return CGPoint(x: wa * a.x + wc * c.x + wb * b.x, y: wa * a.y + wc * c.y + wb * b.y)
     }
 }
 
