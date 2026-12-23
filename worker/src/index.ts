@@ -25,7 +25,7 @@ export async function lookup(env: Env, path: string, maxAge: number, now: number
   ).bind(month, UNITS, cap).first();
   if (!ok) { if (hit) return hit.body; throw new HttpError(429, "Tope mensual alcanzado"); }
   const p = PROVIDERS[env.PROVIDER] ?? PROVIDERS.rapidapi;
-  const r = await fetch(`${p.base}/flights/${path}?withAircraftImage=false&withLocation=true`, { headers: p.headers(env.FLIGHT_API_KEY) });
+  const r = await fetch(`${p.base}/flights/${path}?withAircraftImage=false&withLocation=true${path.startsWith("number/") ? "&dateLocalRole=Departure" : ""}`, { headers: p.headers(env.FLIGHT_API_KEY) });
   if (!r.ok) { if (hit) return hit.body; throw new HttpError(r.status === 429 ? 429 : 502, `AeroDataBox ${r.status}`); }
   const body = r.status === 204 ? "[]" : (await r.text()) || "[]";
   await env.DB.prepare("INSERT INTO cache (path, body, fetched) VALUES (?1, ?2, ?3) ON CONFLICT (path) DO UPDATE SET body = ?2, fetched = ?3").bind(path, body, now).run();

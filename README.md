@@ -60,4 +60,4 @@ cd worker && npm ci && npm run check && npm test
 
 ## Datos
 
-Aeropuertos: [OurAirports](https://ourairports.com/data/) (dominio público). Tiempo: [Open-Meteo](https://open-meteo.com) (CC BY 4.0).
+Aeropuertos: [OurAirports](https://ourairports.com/data/) (dominio público). Tiempo: [Open-Meteo](https://open-meteo.com) (CC BY 4.0). Posición de los aviones: [adsb.lol](https://adsb.lol) (ODbL).

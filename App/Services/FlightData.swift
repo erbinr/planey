@@ -30,29 +30,26 @@ enum FlightData {
             base = "https://prod.api.market/api/v1/aedbx/aerodatabox"
             headers = ["x-api-market-key": key]
         }
-        guard let url = URL(string: "\(base)/flights/\(path)?withAircraftImage=false&withLocation=true") else { throw ServiceError("Dirección no válida.") }
+        guard let url = URL(string: "\(base)/flights/\(path)?withAircraftImage=false&withLocation=true\(path.hasPrefix("number/") ? "&dateLocalRole=Departure" : "")") else { throw ServiceError("Dirección no válida.") }
         var r = URLRequest(url: url)
         headers.forEach { r.setValue($1, forHTTPHeaderField: $0) }
         return try AeroDataBox.decode(try await HTTP.data(r, service: "AeroDataBox"))
     }
 }
 
-/// Posición ADS-B de redes comunitarias gratuitas; no consume la cuota de AeroDataBox.
+/// Posición ADS-B de adsb.lol, una red comunitaria gratuita y sin clave; no consume la cuota de AeroDataBox.
 actor LivePositions {
     static let shared = LivePositions()
-    private var lastRequest = Date.distantPast
+    private var nextAllowed = Date.distantPast
 
     func position(icao24: String) async -> AircraftPosition? {
-        guard icao24.count == 6, icao24.allSatisfy(\.isHexDigit) else { return nil }
-        for base in ["https://api.airplanes.live/v2/hex/", "https://api.adsb.lol/v2/hex/"] {
-            // El límite de airplanes.live es de una petición por segundo.
-            let wait = 1.1 - Date.now.timeIntervalSince(lastRequest)
-            lastRequest = .now.addingTimeInterval(max(0, wait))
-            if wait > 0 { try? await Task.sleep(for: .seconds(wait)) }
-            guard !Task.isCancelled, let url = URL(string: base + icao24) else { return nil }
-            if let data = try? await HTTP.data(URLRequest(url: url), service: "ADS-B"), let p = try? ADSB.decode(data) { return p }
-        }
-        return nil
+        guard icao24.count == 6, icao24.allSatisfy(\.isHexDigit), let url = URL(string: "https://api.adsb.lol/v2/hex/\(icao24)") else { return nil }
+        // Una petición por segundo como mucho, por cortesía con un servicio gratuito.
+        let start = max(Date.now, nextAllowed)
+        nextAllowed = start.addingTimeInterval(1)
+        try? await Task.sleep(for: .seconds(max(0, start.timeIntervalSinceNow)))
+        guard !Task.isCancelled, let data = try? await HTTP.data(URLRequest(url: url), service: "ADS-B") else { return nil }
+        return try? ADSB.decode(data)
     }
 }
 

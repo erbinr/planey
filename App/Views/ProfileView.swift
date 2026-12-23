@@ -140,7 +140,7 @@ struct DataSourceView: View {
                 UIApplication.shared.registerForRemoteNotifications() // vuelve a enviar el token al Worker recién configurado
             }
             Section("Fuentes") {
-                Text("Vuelos: AeroDataBox. Posición: airplanes.live y adsb.lol. Tiempo: Open-Meteo (CC BY 4.0) y Aviation Weather Center. Aeropuertos: OurAirports.").font(.footnote)
+                Text("Vuelos: AeroDataBox. Posición: adsb.lol (ODbL). Tiempo: Open-Meteo (CC BY 4.0) y Aviation Weather Center. Aeropuertos: OurAirports.").font(.footnote)
             }
         }
         .navigationTitle("Datos y avisos").navigationBarTitleDisplayMode(.inline)

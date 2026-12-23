@@ -74,7 +74,7 @@ public enum AeroDataBox {
     static func date(_ s: String) -> Date? { FlexibleDate.parse(s, zone: .gmt)?.instant }
 }
 
-/// Formato "v2" que comparten airplanes.live y adsb.lol.
+/// Respuesta de adsb.lol `/v2/hex/{hex}`.
 public enum ADSB {
     struct Response: Decodable { let ac: [Item]?, now: Double? }
     struct Item: Decodable {
