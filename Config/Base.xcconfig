@@ -1,0 +1,5 @@
+// Valores por defecto. Los tuyos van en Config/Local.xcconfig, que git ignora.
+PLANEY_BUNDLE_ID = com.example.planey
+DEVELOPMENT_TEAM =
+GOOGLE_CLIENT_ID =
+#include? "Local.xcconfig"

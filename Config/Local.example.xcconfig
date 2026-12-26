@@ -1,0 +1,4 @@
+// Copia este archivo como Local.xcconfig y rellénalo.
+PLANEY_BUNDLE_ID = tu.dominio.planey
+DEVELOPMENT_TEAM = XXXXXXXXXX
+GOOGLE_CLIENT_ID = 000000000000-xxxxxxxx.apps.googleusercontent.com
